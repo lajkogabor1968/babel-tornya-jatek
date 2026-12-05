@@ -214,6 +214,9 @@ function startStage(i) {
   game.items = stage.questions.map(prepare);
   game.i = 0;
   game.hits = 0;
+  game.helped = 0;
+  game.independentHits = 0;
+  game.usedHelp = false;
   game.mark = null;
   game.answer = null;
   renderPractice();
@@ -239,6 +242,7 @@ function renderPractice() {
     ${mark === null ? '<button class="primary" data-action="check" id="check">Ellenőrzés</button>' : '<button class="primary" data-action="practice-next">Tovább →</button>'}</div>
     </section>`);
   updateOptions(q, game.answer, mark !== null);
+  if(mark===null)screen.querySelectorAll('details.hint').forEach(d=>d.addEventListener('toggle',()=>{if(d.open&&game.mark===null&&!game.usedHelp){game.usedHelp=true;game.helped++;}}));
 }
 
 function progress(i,total) {
@@ -295,7 +299,7 @@ function finishStage() {
   game.played.add(game.stageIndex);
   const awarded = game.passed.has(game.stageIndex);
   show('stage-result', `<section class="panel"><p class="trophy" aria-hidden="true">${awarded ? '✦ ✧ ✦' : '✧'}</p>
-  <h1>${awarded ? 'Pecsét a helyén!' : 'Az állomást végigjártad!'}</h1><p>${game.hits} / ${game.items.length} helyes válasz ebben a körben.</p>
+  <h1>${awarded ? 'Pecsét a helyén!' : 'Az állomást végigjártad!'}</h1><p>${game.hits} / ${game.items.length} helyes válasz ebben a körben (${Math.round(100*game.hits/game.items.length)}%).</p><p>Segítség nélkül helyes: ${game.independentHits} / ${game.items.length}. Megnyitott súgóval megoldott vagy megkísérelt feladatok: ${game.helped}. A pecsét gyakorlási jutalom, nem osztályzat.</p>
   ${scores()}${game.teamNames.length ? `<p class="challenge"><strong>Élő csapatpróba</strong><br>${esc(game.stage.mission)}</p>` : ''}
   <div class="actions"><button class="primary" data-action="map">Vissza a térképre →</button></div></section>`);
 }
@@ -458,19 +462,23 @@ screen.addEventListener('click', event => {
       break;
     }
     case 'check': {
+      if(page!=='practice'||game.mark!==null||!complete(game.items[game.i],game.answer))break;
+      if(!game.usedHelp&&[...screen.querySelectorAll('details.hint')].some(d=>d.open)){game.usedHelp=true;game.helped++;}
       game.mark = correct(game.items[game.i],game.answer);
       if (game.mark) {
         game.hits++;
+        if(!game.usedHelp)game.independentHits++;
         if (game.teamNames.length && !game.played.has(game.stageIndex)) game.points[game.turn]++;
       }
       renderPractice();
       break;
     }
     case 'practice-next':
+      if(page!=='practice'||game.mark===null)break;
       if (game.teamNames.length) game.turn = (game.turn + 1) % game.teamNames.length;
       game.i++;
       if (game.i === game.items.length) finishStage();
-      else {game.mark = null; game.answer = null; renderPractice();}
+      else {game.mark = null; game.answer = null; game.usedHelp=false; renderPractice();}
       break;
   }
 });
